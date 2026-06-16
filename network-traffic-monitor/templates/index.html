@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Network Traffic Monitor | Real-time Packet Analysis</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Navigation Bar -->
+        <nav class="navbar">
+            <div class="nav-brand">
+                <div class="logo">
+                    <span class="logo-icon">📡</span>
+                    <span class="logo-text">NetMonitor</span>
+                </div>
+                <span class="badge">Real-time</span>
+            </div>
+            <div class="nav-controls">
+                <button id="exportBtn" class="nav-btn">
+                    📥 Export Logs
+                </button>
+            </div>
+        </nav>
+
+        <!-- Main Content -->
+        <div class="main-content">
+            <!-- Control Panel -->
+            <div class="card control-card">
+                <div class="card-header">
+                    <h2>🎮 Monitoring Control</h2>
+                </div>
+                <div class="card-body">
+                    <div class="button-group">
+                        <button id="startBtn" class="btn btn-primary">
+                            <span class="btn-icon">▶</span> Start Monitoring
+                        </button>
+                        <button id="stopBtn" class="btn btn-secondary" disabled>
+                            <span class="btn-icon">⏹</span> Stop Monitoring
+                        </button>
+                        <button id="clearBtn" class="btn btn-danger">
+                            <span class="btn-icon">🗑</span> Clear Logs
+                        </button>
+                    </div>
+                    <div class="status-container">
+                        <div class="status-indicator" id="statusIndicator">
+                            <div class="status-dot offline"></div>
+                            <span class="status-text">Not Monitoring</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Statistics Dashboard -->
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-icon">📊</div>
+                    <div class="stat-info">
+                        <div class="stat-label">Total Packets</div>
+                        <div class="stat-value" id="totalPackets">0</div>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">📏</div>
+                    <div class="stat-info">
+                        <div class="stat-label">Avg Packet Size</div>
+                        <div class="stat-value" id="avgPacketSize">0</div>
+                        <div class="stat-unit">bytes</div>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">📈</div>
+                    <div class="stat-info">
+                        <div class="stat-label">Min/Max Size</div>
+                        <div class="stat-value">
+                            <span id="minPacketSize">0</span> / <span id="maxPacketSize">0</span>
+                        </div>
+                        <div class="stat-unit">bytes</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Protocol Distribution -->
+            <div class="card protocol-card">
+                <div class="card-header">
+                    <h2>📡 Protocol Distribution</h2>
+                </div>
+                <div class="card-body">
+                    <div class="protocol-stats">
+                        <div class="protocol-item">
+                            <div class="protocol-label">
+                                <span class="protocol-badge tcp">TCP</span>
+                                <span class="protocol-count" id="tcpCount">0</span>
+                            </div>
+                            <div class="progress-bar">
+                                <div class="progress-fill tcp-fill" id="tcpBar" style="width: 0%"></div>
+                            </div>
+                        </div>
+                        <div class="protocol-item">
+                            <div class="protocol-label">
+                                <span class="protocol-badge udp">UDP</span>
+                                <span class="protocol-count" id="udpCount">0</span>
+                            </div>
+                            <div class="progress-bar">
+                                <div class="progress-fill udp-fill" id="udpBar" style="width: 0%"></div>
+                            </div>
+                        </div>
+                        <div class="protocol-item">
+                            <div class="protocol-label">
+                                <span class="protocol-badge icmp">ICMP</span>
+                                <span class="protocol-count" id="icmpCount">0</span>
+                            </div>
+                            <div class="progress-bar">
+                                <div class="progress-fill icmp-fill" id="icmpBar" style="width: 0%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Top Talkers -->
+            <div class="dual-grid">
+                <div class="card">
+                    <div class="card-header">
+                        <h3>🔝 Top Source IPs</h3>
+                    </div>
+                    <div class="card-body">
+                        <div id="topSources" class="talker-list"></div>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-header">
+                        <h3>🎯 Top Destination IPs</h3>
+                    </div>
+                    <div class="card-body">
+                        <div id="topDestinations" class="talker-list"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Filter Section -->
+            <div class="card filter-card">
+                <div class="card-header">
+                    <h2>🔍 Filter Packets</h2>
+                </div>
+                <div class="card-body">
+                    <div class="filter-form">
+                        <div class="filter-group">
+                            <label>Protocol Type</label>
+                            <select id="protocolFilter" class="filter-select">
+                                <option value="all">All Protocols</option>
+                                <option value="TCP">TCP</option>
+                                <option value="UDP">UDP</option>
+                                <option value="ICMP">ICMP</option>
+                            </select>
+                        </div>
+                        <div class="filter-group">
+                            <label>Source IP Address</label>
+                            <input type="text" id="srcFilter" class="filter-input" 
+                                   placeholder="e.g., 192.168.1.1">
+                        </div>
+                        <div class="filter-group">
+                            <label>Destination IP Address</label>
+                            <input type="text" id="dstFilter" class="filter-input" 
+                                   placeholder="e.g., 8.8.8.8">
+                        </div>
+                        <div class="filter-actions">
+                            <button id="applyFilterBtn" class="btn btn-filter">Apply Filter</button>
+                            <button id="resetFilterBtn" class="btn btn-reset">Reset</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Packets Table -->
+            <div class="card table-card">
+                <div class="card-header">
+                    <h2>📋 Captured Packets Log</h2>
+                    <div class="table-info">Showing real-time network traffic</div>
+                </div>
+                <div class="card-body">
+                    <div class="table-wrapper">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Time</th>
+                                    <th>Source IP</th>
+                                    <th>Destination IP</th>
+                                    <th>Protocol</th>
+                                    <th>Packet Size</th>
+                                    <th>Source Port</th>
+                                    <th>Dest Port</th>
+                                    <th>Service</th>
+                                </tr>
+                            </thead>
+                            <tbody id="packetsTableBody">
+                                <tr class="empty-state">
+                                    <td colspan="8">
+                                        <div class="empty-message">
+                                            <span class="empty-icon">🔍</span>
+                                            <p>No packets captured yet</p>
+                                            <small>Click "Start Monitoring" to begin capturing network traffic</small>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/js/main.js"></script>
+</body>
+</html>
